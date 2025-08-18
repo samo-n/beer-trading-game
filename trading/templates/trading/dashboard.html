@@ -1,0 +1,350 @@
+{% extends 'trading/base.html' %}
+{% load trading_extras %}
+
+{% block title %}Dashboard - Beer Trading Game{% endblock %}
+
+{% csrf_token %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h2><i class="fas fa-chart-line me-2"></i>Welcome, {{ player.user.username }}!</h2>
+    </div>
+    <div class="col-md-4 text-end">
+        <a href="{% url 'trading:trading' %}" class="btn btn-primary me-2">
+            <i class="fas fa-exchange-alt me-2"></i>Start Trading
+        </a>
+        <form method="post" action="{% url 'logout' %}" style="display: inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary">
+                <i class="fas fa-sign-out-alt me-2"></i>Logout
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Portfolio Summary -->
+    <div class="col-md-4">
+        <div class="card portfolio-card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-wallet me-2"></i>Portfolio
+                </h5>
+                <h3 class="text-white">${{ player.usd_balance }}</h3>
+                <p class="text-white-50 mb-0">Total Balance</p>
+                <small class="text-white-50">Available: ${{ portfolio.available_usd }}</small>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Beer Count -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">
+                    <i class="fas fa-beer me-2"></i>Total Beers
+                </h5>
+                <h3 class="text-success">{{ portfolio.beer_inventory|total_beers }}</h3>
+                <p class="text-muted mb-0">In Inventory</p>
+                <small class="text-muted">Across all types</small>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Trading Stats -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">
+                    <i class="fas fa-chart-line me-2"></i>Trading Stats
+                </h5>
+                <h3 class="text-primary">{{ portfolio.recent_trades|length }}</h3>
+                <p class="text-muted mb-0">Total Trades</p>
+                <small class="text-muted">{{ portfolio.pending_orders|length }} pending orders</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Beer Inventory -->
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-beer me-2"></i>Beer Inventory
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for beer_type, beer_data in portfolio.beer_inventory.items %}
+                        <div class="col-md-6 mb-3">
+                            <div class="card border">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <i class="fas fa-beer beer-icon me-2"></i>
+                                            <strong>{{ beer_type }}</strong>
+                                            <br>
+                                            <div class="small">
+                                                <span class="text-success">Available: {{ beer_data.available }}</span>
+                                                {% if beer_data.in_orders > 0 %}
+                                                    <br><span class="text-warning">In Orders: {{ beer_data.in_orders }}</span>
+                                                {% endif %}
+                                                <br><span class="text-muted">Total: {{ beer_data.total }}</span>
+                                                {% if beer_data.total > 0 and beer_data.available == 0 %}
+                                                    <br><small class="text-warning"><i class="fas fa-lock me-1"></i>Locked in orders</small>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <div class="d-flex gap-2">
+                                            {% if beer_data.available > 0 %}
+                                                <button class="btn btn-sm btn-outline-warning burn-beer" 
+                                                        data-beer-type-id="{{ beer_types|get_beer_type_id:beer_type }}"
+                                                        data-beer-name="{{ beer_type }}"
+                                                        data-quantity="1">
+                                                    <i class="fas fa-fire me-1"></i>Drink 1
+                                                </button>
+                                            {% endif %}
+                                            <a href="{% url 'trading:trading_with_beer' beer_types|get_beer_type_id:beer_type %}" 
+                                               class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-exchange-alt me-1"></i>Trade
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Pending Orders -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-clock me-2"></i>Pending Orders
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if portfolio.pending_orders %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Beer</th>
+                                    <th>Price</th>
+                                    <th>Qty</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for order in portfolio.pending_orders %}
+                                    <tr>
+                                        <td>
+                                            <span class="badge {% if order.order_type == 'buy' %}bg-success{% else %}bg-danger{% endif %}">
+                                                {{ order.order_type|upper }}
+                                            </span>
+                                            {% if order.price == 0 %}
+                                                <span class="badge bg-warning ms-1">MARKET</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ order.beer_type.name }}</td>
+                                        <td>${{ order.price }}</td>
+                                        <td>{{ order.remaining_quantity }}/{{ order.quantity }}</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-danger cancel-order" data-order-id="{{ order.id }}">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center mb-0">No pending orders</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Trades -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Recent Trades
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if portfolio.recent_trades %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Beer</th>
+                                    <th>Price</th>
+                                    <th>Qty</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for trade in portfolio.recent_trades %}
+                                    <tr>
+                                        <td>
+                                            {% if trade.buyer == player %}
+                                                <span class="badge bg-success">BUY</span>
+                                            {% else %}
+                                                <span class="badge bg-danger">SELL</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ trade.beer_type.name }}</td>
+                                        <td>${{ trade.price_per_unit }}</td>
+                                        <td>{{ trade.quantity }}</td>
+                                        <td>{{ trade.executed_at|date:"H:i" }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center mb-0">No recent trades</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Market Overview -->
+<div class="row mt-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>Market Overview
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for beer_type in beer_types %}
+                        <div class="col-md-4 mb-3">
+                            <div class="card border">
+                                <div class="card-body text-center">
+                                    <h6 class="card-title">{{ beer_type.name }}</h6>
+                                    <a href="{% url 'trading:trading_with_beer' beer_type.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-chart-line me-1"></i>View Market
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Beer Consumption History -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-fire me-2"></i>Recent Consumption
+                </h5>
+            </div>
+            <div class="card-body">
+                {% with consumption_history=player.get_consumption_history|slice:":5" %}
+                    {% if consumption_history %}
+                        <div class="list-group list-group-flush">
+                            {% for consumption in consumption_history %}
+                                <div class="list-group-item bg-transparent border-0 px-0">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <i class="fas fa-fire text-warning me-2"></i>
+                                            <strong>{{ consumption.beer_type.name }}</strong>
+                                        </div>
+                                        <small class="text-muted">{{ consumption.consumed_at|date:"M d, H:i" }}</small>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center mb-0">No beers consumed yet</p>
+                    {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Cancel order functionality
+    $('.cancel-order').click(function() {
+        var orderId = $(this).data('order-id');
+        var button = $(this);
+        
+        if (confirm('Are you sure you want to cancel this order?')) {
+            $.ajax({
+                url: '{% url "trading:cancel_order" %}',
+                method: 'POST',
+                data: JSON.stringify({order_id: orderId}),
+                contentType: 'application/json',
+                success: function(response) {
+                    alert('Order cancelled successfully!');
+                    location.reload();
+                },
+                error: function(xhr) {
+                    if (xhr.status === 403) {
+                        alert('CSRF token error. Please refresh the page and try again.');
+                    } else {
+                        alert('Error cancelling order: ' + (xhr.responseJSON ? xhr.responseJSON.error : 'Unknown error'));
+                    }
+                }
+            });
+        }
+    });
+    
+    // Burn beer functionality
+    $('.burn-beer').click(function() {
+        var beerTypeId = $(this).data('beer-type-id');
+        var beerName = $(this).data('beer-name');
+        var quantity = $(this).data('quantity');
+        var button = $(this);
+        
+        if (confirm(`Are you sure you want to drink ${quantity} ${beerName}? This action cannot be undone!`)) {
+            $.ajax({
+                url: '{% url "trading:burn_beer" %}',
+                method: 'POST',
+                data: JSON.stringify({
+                    beer_type_id: beerTypeId,
+                    quantity: quantity
+                }),
+                contentType: 'application/json',
+                success: function(response) {
+                    alert(response.message);
+                    location.reload();
+                },
+                error: function(xhr) {
+                    if (xhr.status === 403) {
+                        alert('CSRF token error. Please refresh the page and try again.');
+                    } else {
+                        alert('Error consuming beer: ' + (xhr.responseJSON ? xhr.responseJSON.error : 'Unknown error'));
+                    }
+                }
+            });
+        }
+    });
+});
+</script>
+{% endblock %} 

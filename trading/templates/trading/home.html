@@ -1,0 +1,72 @@
+{% extends 'trading/base.html' %}
+
+{% block title %}Welcome - Beer Trading Game{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 text-center">
+        <div class="card portfolio-card">
+            <div class="card-body py-5">
+                <h1 class="display-4 mb-4">
+                    <i class="fas fa-beer beer-icon me-3"></i>
+                    Welcome to Beer Trading Exchange
+                </h1>
+                <p class="lead mb-4">
+                    Trade your favorite beers in a real-time exchange! Start with $100 USD and 10 random beers.
+                    Compete with other traders and climb the leaderboard!
+                </p>
+                
+                {% if user.is_authenticated %}
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        <a href="{% url 'trading:dashboard' %}" class="btn btn-light btn-lg me-md-2">
+                            <i class="fas fa-chart-line me-2"></i>Go to Dashboard
+                        </a>
+                        <a href="{% url 'trading:trading' %}" class="btn btn-outline-light btn-lg">
+                            <i class="fas fa-exchange-alt me-2"></i>Start Trading
+                        </a>
+                    </div>
+                {% else %}
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        <a href="{% url 'trading:register' %}" class="btn btn-light btn-lg me-md-2">
+                            <i class="fas fa-user-plus me-2"></i>Register Now
+                        </a>
+                        <a href="{% url 'login' %}" class="btn btn-outline-light btn-lg">
+                            <i class="fas fa-sign-in-alt me-2"></i>Login
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-5">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-coins fa-3x text-warning mb-3"></i>
+                <h5 class="card-title">Start with $100</h5>
+                <p class="card-text">Every new player starts with $100 USD to begin their trading journey.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-beer fa-3x beer-icon mb-3"></i>
+                <h5 class="card-title">10 Random Beers</h5>
+                <p class="card-text">Get 10 random beers (Lager, IPA, or Non-Alcoholic) to start trading.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="fas fa-trophy fa-3x text-success mb-3"></i>
+                <h5 class="card-title">Compete & Win</h5>
+                <p class="card-text">Trade strategically and compete with other players on the leaderboard.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

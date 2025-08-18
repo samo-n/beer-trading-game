@@ -1,0 +1,954 @@
+{% extends 'trading/base.html' %}
+{% load trading_extras %}
+
+{% block title %}Trading - {{ selected_beer.name }} - Beer Trading Game{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <h2>
+            <i class="fas fa-exchange-alt me-2"></i>Trading: {{ selected_beer.name }}
+        </h2>
+    </div>
+    <div class="col-md-4">
+        <select class="form-select" id="beer-selector">
+            {% for beer_type in beer_types %}
+                <option value="{{ beer_type.id }}" {% if beer_type.id == selected_beer.id %}selected{% endif %}>
+                    {{ beer_type.name }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Order Book -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-book me-2"></i>Order Book
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6">
+                        <h6 class="text-success">Buy Orders</h6>
+                        <div id="buy-orders">
+                            {% if order_book.buy_orders %}
+                                {% for order in order_book.buy_orders %}
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="order-book-buy">${{ order.price }}</span>
+                                        <span>{{ order.remaining_quantity }}</span>
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <p class="text-muted">No buy orders</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <h6 class="text-danger">Sell Orders</h6>
+                        <div id="sell-orders">
+                            {% if order_book.sell_orders %}
+                                {% for order in order_book.sell_orders %}
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="order-book-sell">${{ order.price }}</span>
+                                        <span>{{ order.remaining_quantity }}</span>
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                <p class="text-muted">No sell orders</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                {% if order_book.best_buy and order_book.best_sell %}
+                    <hr>
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <small class="text-muted">Best Buy</small>
+                            <div class="text-success">${{ order_book.best_buy }}</div>
+                        </div>
+                        <div class="col-4">
+                            <small class="text-muted">Best Sell</small>
+                            <div class="text-danger">${{ order_book.best_sell }}</div>
+                        </div>
+                        <div class="col-4">
+                            <small class="text-muted">Spread</small>
+                            <div>${{ order_book.spread }}</div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Place Order -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-plus-circle me-2"></i>Place Order
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Quick Inventory Summary -->
+                <div class="alert alert-light mb-3">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <strong>Available USD</strong><br>
+                            <span class="text-success">${{ portfolio.available_usd }}</span><br>
+                            <small class="text-muted">Total: ${{ portfolio.usd_balance }}</small>
+                        </div>
+                        <div class="col-6">
+                            <strong>{{ selected_beer.name }} Beers</strong><br>
+                            <span class="text-primary">{{ portfolio.beer_inventory|get_item:selected_beer.name|get_item:"available" }}</span>
+                        </div>
+                    </div>
+                </div>
+                <form id="order-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Order Type</label>
+                        <div class="btn-group w-100" role="group">
+                            <input type="radio" class="btn-check" name="order_type" id="buy" value="buy" checked>
+                            <label class="btn btn-outline-success" for="buy">Buy</label>
+                            
+                            <input type="radio" class="btn-check" name="order_type" id="sell" value="sell">
+                            <label class="btn btn-outline-danger" for="sell">Sell</label>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Order Style</label>
+                        <div class="btn-group w-100" role="group">
+                            <input type="radio" class="btn-check" name="order_style" id="limit" value="limit" checked>
+                            <label class="btn btn-outline-primary" for="limit">Limit</label>
+                            
+                            <input type="radio" class="btn-check" name="order_style" id="market" value="market">
+                            <label class="btn btn-outline-warning" for="market">Market</label>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3" id="price-field">
+                        <label for="price" class="form-label">Price per Unit ($)</label>
+                        <input type="number" class="form-control" id="price" name="price" step="1" min="1" required>
+                        <small class="form-text text-muted">Price must be in whole USD increments ($1 tick size)</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="quantity" class="form-label">Quantity</label>
+                        <input type="number" class="form-control" id="quantity" name="quantity" min="1" required>
+                        <small class="form-text text-muted">
+                            <span id="inventory-info"></span>
+                        </small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="alert alert-info" id="order-summary" style="display: none;">
+                            <strong>Order Summary:</strong><br>
+                            <span id="order-details"></span>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane me-2"></i>Place Order
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pending Orders -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-clock me-2"></i>Your Pending Orders
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="pending-orders">
+                    {% if portfolio.pending_orders %}
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Type</th>
+                                        <th>Beer</th>
+                                        <th>Price</th>
+                                        <th>Quantity</th>
+                                        <th>Remaining</th>
+                                        <th>Status</th>
+                                        <th>Created</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for order in portfolio.pending_orders %}
+                                        <tr>
+                                            <td>
+                                                <span class="badge {% if order.order_type == 'buy' %}bg-success{% else %}bg-danger{% endif %}">
+                                                    {{ order.order_type|upper }}
+                                                </span>
+                                            </td>
+                                            <td>{{ order.beer_type.name }}</td>
+                                            <td>${{ order.price }}</td>
+                                            <td>{{ order.quantity }}</td>
+                                            <td>{{ order.remaining_quantity }}</td>
+                                            <td>
+                                                <span class="badge {% if order.status == 'pending' %}bg-warning{% elif order.status == 'partial' %}bg-info{% else %}bg-secondary{% endif %}">
+                                                    {{ order.status|title }}
+                                                </span>
+                                            </td>
+                                            <td>{{ order.created_at|date:"H:i" }}</td>
+                                            <td>
+                                                {% if order.status == 'pending' %}
+                                                    <button class="btn btn-sm btn-outline-danger cancel-order-btn" data-order-id="{{ order.id }}">
+                                                        <i class="fas fa-times"></i> Cancel
+                                                    </button>
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center">No pending orders</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Market Data -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>Market Data
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if market_data %}
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">Latest Price</h6>
+                                <h4 class="text-primary">${{ market_data.latest_price }}</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">24h Volume</h6>
+                                <h4>{{ market_data.volume_24h }}</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">24h Value</h6>
+                                <h4>${{ market_data.value_24h }}</h4>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="text-center">
+                                <h6 class="text-muted">Your {{ selected_beer.name }}</h6>
+                                <h4>{{ portfolio.beer_inventory|get_item:selected_beer.name|get_item:"available" }}</h4>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center">No market data available yet</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Trades -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>Recent Trades
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="recent-trades">
+                    {% if market_data and market_data.recent_trades %}
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Price</th>
+                                        <th>Quantity</th>
+                                        <th>Buyer</th>
+                                        <th>Seller</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for trade in market_data.recent_trades %}
+                                        <tr>
+                                            <td>{{ trade.executed_at|date:"H:i" }}</td>
+                                            <td>${{ trade.price_per_unit }}</td>
+                                            <td>{{ trade.quantity }}</td>
+                                            <td>{{ trade.buyer.user.username }}</td>
+                                            <td>{{ trade.seller.user.username }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-muted text-center">No recent trades</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TradingView-Style Chart Section -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header chart-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-line me-2"></i>TradingView Charts - {{ selected_beer.name }}
+                    </h5>
+                    <div class="d-flex align-items-center">
+                        <!-- Chart Type Selector -->
+                        <div class="btn-group me-3 chart-type-selector" role="group">
+                            <input type="radio" class="btn-check" name="chart_type" id="ohlc" value="ohlc" checked>
+                            <label class="btn btn-outline-primary btn-sm" for="ohlc">OHLC</label>
+                        </div>
+                        
+                        <!-- Timeframe Selector -->
+                        <div class="btn-group me-3 timeframe-selector" role="group">
+                            <input type="radio" class="btn-check" name="timeframe" id="1min" value="1min">
+                            <label class="btn btn-outline-secondary btn-sm" for="1min">1m</label>
+                            
+                            <input type="radio" class="btn-check" name="timeframe" id="5min" value="5min" checked>
+                            <label class="btn btn-outline-secondary btn-sm" for="5min">5m</label>
+                            
+                            <input type="radio" class="btn-check" name="timeframe" id="15min" value="15min">
+                            <label class="btn btn-outline-secondary btn-sm" for="15min">15m</label>
+                            
+                            <input type="radio" class="btn-check" name="timeframe" id="1hour" value="1h">
+                            <label class="btn btn-outline-secondary btn-sm" for="1hour">1h</label>
+                            
+                            <input type="radio" class="btn-check" name="timeframe" id="4hour" value="4h">
+                            <label class="btn btn-outline-secondary btn-sm" for="4hour">4h</label>
+                            
+                            <input type="radio" class="btn-check" name="timeframe" id="1day" value="1d">
+                            <label class="btn btn-outline-secondary btn-sm" for="1day">1d</label>
+                        </div>
+                        
+                        <!-- Chart Options -->
+                        <div class="btn-group me-3" role="group">
+                            <input type="checkbox" class="btn-check" id="show_volume" autocomplete="off" checked>
+                            <label class="btn btn-outline-info btn-sm" for="show_volume">Volume</label>
+                        </div>
+                        
+                        <!-- Chart Controls -->
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-warning btn-sm" id="reset-zoom" title="Reset Zoom">
+                                <i class="fas fa-search-minus"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-info btn-sm" id="toggle-legend" title="Toggle Legend">
+                                <i class="fas fa-list"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-success btn-sm" id="fullscreen-chart" title="Fullscreen">
+                                <i class="fas fa-expand"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Price Ticker -->
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <div class="price-ticker d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <h4 class="mb-0 me-3">{{ selected_beer.name }}</h4>
+                                <div id="current-price" class="current-price">$0.00</div>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <div id="price-change" class="price-change me-3">
+                                    <span id="price-change-amount" class="h5">$0.00</span>
+                                    <span id="price-change-percent" class="h6">(0.00%)</span>
+                                </div>
+                                <div id="last-update" class="last-update">
+                                    <small>Last: <span id="update-time">--:--</span></small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Chart Container -->
+                <div id="tradingview-chart" class="enhanced-chart-container" style="height: 600px; position: relative;">
+                    <div id="price-chart" style="height: 100%; display: none;"></div>
+                    
+                    <!-- Chart No Data Message -->
+                    <div id="chart-no-data" class="text-center text-muted py-5">
+                        <i class="fas fa-chart-line fa-3x mb-3"></i>
+                        <h5>No Chart Data Available</h5>
+                        <p class="mb-2">Start trading to see professional charts!</p>
+                        <small class="text-muted">Place some buy/sell orders to generate market data</small>
+                    </div>
+                </div>
+                
+                <!-- Chart Loading Indicator -->
+                <div id="chart-loading" class="text-center text-muted py-5" style="display: none;">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading chart data...</p>
+                </div>
+                
+                <!-- Chart Error Message -->
+                <div id="chart-error" class="text-center text-muted py-5" style="display: none;">
+                    <i class="fas fa-exclamation-triangle fa-3x mb-3 text-warning"></i>
+                    <p>Error loading chart data</p>
+                    <button class="btn btn-outline-primary btn-sm" onclick="loadTradingViewChart()">Retry</button>
+                </div>
+                
+                <!-- Chart No Data Message -->
+                <div id="chart-no-data" class="text-center text-muted py-5" style="display: none;">
+                    <i class="fas fa-chart-line fa-3x mb-3"></i>
+                    <h5>No Chart Data Available</h5>
+                    <p class="mb-2">Start trading to see professional charts!</p>
+                    <small class="text-muted">Place some buy/sell orders to generate market data</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<script>
+$(document).ready(function() {
+    // Beer type selector
+    $('#beer-selector').change(function() {
+        var beerId = $(this).val();
+        window.location.href = '/trading/' + beerId + '/';
+    });
+    
+    // Order style selector
+    $('input[name="order_style"]').change(function() {
+        if ($(this).val() === 'market') {
+            $('#price-field').hide();
+            $('#price').prop('required', false);
+        } else {
+            $('#price-field').show();
+            $('#price').prop('required', true);
+        }
+        updateOrderSummary();
+    });
+    
+    // Update inventory info and order summary when inputs change
+    $('#quantity, #price, input[name="order_type"]').on('input change', function() {
+        updateInventoryInfo();
+        updateOrderSummary();
+    });
+    
+    function updateInventoryInfo() {
+        var orderType = $('input[name="order_type"]:checked').val();
+        var selectedBeer = '{{ selected_beer.name }}';
+        var beerInventory = {{ portfolio.beer_inventory|get_item:selected_beer.name|get_item:"available" }};
+        var usdBalance = {{ portfolio.usd_balance }};
+        var availableUsd = {{ portfolio.available_usd }};
+        
+        if (orderType === 'sell') {
+            $('#inventory-info').html('You have <strong>' + beerInventory + '</strong> ' + selectedBeer + ' beers available');
+        } else {
+            $('#inventory-info').html('You have <strong>$' + availableUsd + '</strong> USD available (Total: $' + usdBalance + ')');
+        }
+    }
+    
+    function updateOrderSummary() {
+        var orderType = $('input[name="order_type"]:checked').val();
+        var orderStyle = $('input[name="order_style"]:checked').val();
+        var quantity = parseInt($('#quantity').val()) || 0;
+        var price = parseFloat($('#price').val()) || 0;
+        var usdBalance = {{ portfolio.usd_balance }};
+        var availableUsd = {{ portfolio.available_usd }};
+        var beerInventory = {{ portfolio.beer_inventory|get_item:selected_beer.name|get_item:"available" }};
+        var selectedBeer = '{{ selected_beer.name }}';
+        
+        if (quantity > 0) {
+            var totalCost = 0;
+            var summaryText = '';
+            
+            if (orderStyle === 'market') {
+                if (orderType === 'buy') {
+                    summaryText = 'Market buy order for <strong>' + quantity + '</strong> ' + selectedBeer + ' beers<br>';
+                    summaryText += 'Price will be determined by best available sell orders';
+                } else {
+                    summaryText = 'Market sell order for <strong>' + quantity + '</strong> ' + selectedBeer + ' beers<br>';
+                    summaryText += 'Price will be determined by best available buy orders';
+                }
+            } else {
+                totalCost = quantity * price;
+                if (orderType === 'buy') {
+                    summaryText = 'Limit buy order for <strong>' + quantity + '</strong> ' + selectedBeer + ' beers at <strong>$' + price + '</strong> each<br>';
+                    summaryText += 'Total cost: <strong>$' + totalCost + '</strong>';
+                    
+                    if (totalCost > availableUsd) {
+                        summaryText += ' <span class="text-danger">(Insufficient available USD!)</span>';
+                    }
+                } else {
+                    summaryText = 'Limit sell order for <strong>' + quantity + '</strong> ' + selectedBeer + ' beers at <strong>$' + price + '</strong> each<br>';
+                    summaryText += 'Total revenue: <strong>$' + totalCost + '</strong>';
+                    
+                    if (quantity > beerInventory) {
+                        summaryText += ' <span class="text-danger">(Insufficient beers!)</span>';
+                    }
+                }
+            }
+            
+            $('#order-details').html(summaryText);
+            $('#order-summary').show();
+        } else {
+            $('#order-summary').hide();
+        }
+    }
+    
+    // Initialize on page load
+    updateInventoryInfo();
+    updateOrderSummary();
+    
+    // Timeframe selector for OHLC charts
+    $('input[name="timeframe"]').change(function() {
+        loadOHLCChart();
+    });
+    
+    // Order form submission
+    $('#order-form').submit(function(e) {
+        e.preventDefault();
+        
+        var quantity = parseInt($('#quantity').val());
+        var price = $('input[name="order_style"]:checked').val() === 'market' ? 0 : parseFloat($('#price').val());
+        var orderStyle = $('input[name="order_style"]:checked').val();
+        
+        // Client-side validation
+        if (quantity <= 0) {
+            alert('Quantity must be positive');
+            return;
+        }
+        
+        if (quantity > 1000000) {
+            alert('Quantity cannot exceed 1,000,000');
+            return;
+        }
+        
+        if (orderStyle === 'limit') {
+            if (price <= 0) {
+                alert('Price must be positive');
+                return;
+            }
+            
+            if (price > 99999999) {
+                alert('Price cannot exceed $99,999,999');
+                return;
+            }
+            
+            if (price !== Math.floor(price)) {
+                alert('Price must be in whole USD increments ($1 tick size)');
+                return;
+            }
+            
+            // Check for potential overflow in total cost calculation
+            try {
+                var totalCost = price * quantity;
+                if (totalCost > 999999999999) {
+                    alert('Total order value cannot exceed $999,999,999,999');
+                    return;
+                }
+            } catch (e) {
+                alert('Order value is too large and would cause overflow');
+                return;
+            }
+        }
+        
+        var formData = {
+            beer_type_id: {{ selected_beer.id }},
+            order_type: $('input[name="order_type"]:checked').val(),
+            order_style: orderStyle,
+            price: price,
+            quantity: quantity
+        };
+        
+        $.ajax({
+            url: '{% url "trading:place_order" %}',
+            method: 'POST',
+            data: JSON.stringify(formData),
+            contentType: 'application/json',
+            headers: {
+                'X-CSRFToken': $('[name=csrfmiddlewaretoken]').val()
+            },
+            success: function(response) {
+                alert('Order placed successfully! ' + response.message);
+                location.reload();
+            },
+            error: function(xhr) {
+                alert('Error placing order: ' + xhr.responseJSON.error);
+            }
+        });
+    });
+    
+    // Cancel order functionality
+    $(document).on('click', '.cancel-order-btn', function() {
+        var orderId = $(this).data('order-id');
+        var button = $(this);
+        
+        if (confirm('Are you sure you want to cancel this order?')) {
+            button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Cancelling...');
+            
+            $.ajax({
+                url: '{% url "trading:cancel_order" %}',
+                method: 'POST',
+                data: JSON.stringify({ order_id: orderId }),
+                contentType: 'application/json',
+                headers: {
+                    'X-CSRFToken': $('[name=csrfmiddlewaretoken]').val()
+                },
+                success: function(response) {
+                    alert('Order cancelled successfully!');
+                    location.reload();
+                },
+                error: function(xhr) {
+                    alert('Error cancelling order: ' + xhr.responseJSON.error);
+                    button.prop('disabled', false).html('<i class="fas fa-times"></i> Cancel');
+                }
+            });
+        }
+    });
+    
+    // Auto-refresh order book and pending orders every 10 seconds
+    setInterval(function() {
+        refreshOrderBook();
+        refreshPendingOrders();
+    }, 10000);
+    
+    function refreshOrderBook() {
+        $.ajax({
+            url: '{% url "trading:order_book_api" selected_beer.id %}',
+            method: 'GET',
+            success: function(data) {
+                updateOrderBook(data);
+            }
+        });
+    }
+    
+    function updateOrderBook(data) {
+        // Update buy orders
+        var buyHtml = '';
+        if (data.buy_orders.length > 0) {
+            data.buy_orders.forEach(function(order) {
+                buyHtml += '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                    '<span class="order-book-buy">$' + order.price + '</span>' +
+                    '<span>' + order.remaining_quantity + '</span>' +
+                    '</div>';
+            });
+        } else {
+            buyHtml = '<p class="text-muted">No buy orders</p>';
+        }
+        $('#buy-orders').html(buyHtml);
+        
+        // Update sell orders
+        var sellHtml = '';
+        if (data.sell_orders.length > 0) {
+            data.sell_orders.forEach(function(order) {
+                sellHtml += '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                    '<span class="order-book-sell">$' + order.price + '</span>' +
+                    '<span>' + order.remaining_quantity + '</span>' +
+                    '</div>';
+            });
+        } else {
+            sellHtml = '<p class="text-muted">No sell orders</p>';
+        }
+        $('#sell-orders').html(sellHtml);
+    }
+    
+    function refreshPendingOrders() {
+        $.ajax({
+            url: '{% url "trading:portfolio_api" %}',
+            method: 'GET',
+            success: function(data) {
+                updatePendingOrders(data.pending_orders);
+            }
+        });
+    }
+    
+    function updatePendingOrders(pendingOrders) {
+        var html = '';
+        if (pendingOrders.length > 0) {
+            html = '<div class="table-responsive"><table class="table table-sm"><thead><tr>' +
+                '<th>Type</th><th>Beer</th><th>Price</th><th>Quantity</th><th>Remaining</th><th>Status</th><th>Created</th><th>Action</th>' +
+                '</tr></thead><tbody>';
+            
+            pendingOrders.forEach(function(order) {
+                var orderTypeClass = order.order_type === 'buy' ? 'bg-success' : 'bg-danger';
+                var statusClass = order.status === 'pending' ? 'bg-warning' : (order.status === 'partial' ? 'bg-info' : 'bg-secondary');
+                var cancelButton = order.status === 'pending' ? 
+                    '<button class="btn btn-sm btn-outline-danger cancel-order-btn" data-order-id="' + order.id + '"><i class="fas fa-times"></i> Cancel</button>' : 
+                    '<span class="text-muted">-</span>';
+                
+                html += '<tr><td><span class="badge ' + orderTypeClass + '">' + order.order_type.toUpperCase() + '</span></td>' +
+                    '<td>' + order.beer_type + '</td>' +
+                    '<td>$' + order.price + '</td>' +
+                    '<td>' + order.quantity + '</td>' +
+                    '<td>' + order.remaining_quantity + '</td>' +
+                    '<td><span class="badge ' + statusClass + '">' + order.status.charAt(0).toUpperCase() + order.status.slice(1) + '</span></td>' +
+                    '<td>' + new Date(order.created_at).toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit'}) + '</td>' +
+                    '<td>' + cancelButton + '</td></tr>';
+            });
+            
+            html += '</tbody></table></div>';
+        } else {
+            html = '<p class="text-muted text-center">No pending orders</p>';
+        }
+        $('#pending-orders').html(html);
+    }
+    
+    // TradingView-style chart functionality
+    var currentChartData = null;
+    var currentTimeframe = '5min';
+    var currentChartType = 'candlestick';
+    
+    // Load and display TradingView-style chart
+    function loadTradingViewChart() {
+        var timeframe = $('input[name="timeframe"]:checked').val();
+        var chartType = $('input[name="chart_type"]:checked').val();
+        
+        console.log('Loading chart with timeframe:', timeframe, 'chartType:', chartType);
+        
+        // Show loading indicator
+        $('#chart-loading').show();
+        $('#price-chart, #volume-chart').hide();
+        $('#chart-error, #chart-no-data').hide();
+        
+        $.ajax({
+            url: '{% url "trading:market_data_api" selected_beer.id %}',
+            method: 'GET',
+            data: { timeframe: timeframe },
+            success: function(data) {
+                console.log('Chart data received:', data);
+                $('#chart-loading').hide();
+                
+                if (data.ohlc_data && data.ohlc_data.length > 0) {
+                    console.log('OHLC data found, length:', data.ohlc_data.length);
+                    currentChartData = data;
+                    currentTimeframe = timeframe;
+                    currentChartType = chartType;
+                    
+                    displayTradingViewChart(data, timeframe, chartType);
+                    updateTradingSummary(data);
+                    
+                    $('#price-chart, #volume-chart').show();
+                    $('#chart-no-data').hide();
+                } else {
+                    console.log('No OHLC data, showing no-data message');
+                    $('#chart-no-data').show();
+                    $('#price-chart, #volume-chart').hide();
+                }
+            },
+            error: function(xhr) {
+                console.error('Chart AJAX error:', xhr);
+                $('#chart-loading').hide();
+                $('#chart-error').show();
+                $('#price-chart, #volume-chart').hide();
+            }
+        });
+    }
+    
+    function displayTradingViewChart(data, timeframe, chartType) {
+        console.log('Displaying chart with data:', data, 'timeframe:', timeframe, 'chartType:', chartType);
+        
+        var ohlcData = data.ohlc_data;
+        var timeframeText = getTimeframeText(timeframe);
+        
+        console.log('OHLC data for chart:', ohlcData);
+        
+        if (!ohlcData || ohlcData.length === 0) {
+            console.log('No OHLC data available');
+            return;
+        }
+        
+        // Create proper OHLC chart using Plotly's go.Ohlc
+        var ohlcTrace = {
+            x: ohlcData.map(d => d.timestamp),
+            open: ohlcData.map(d => d.open),
+            high: ohlcData.map(d => d.high),
+            low: ohlcData.map(d => d.low),
+            close: ohlcData.map(d => d.close),
+            type: 'ohlc',
+            name: 'Price',
+            increasing: {line: {color: '#00d4aa', width: 2}, fillcolor: '#00d4aa'},
+            decreasing: {line: {color: '#ff6b6b', width: 2}, fillcolor: '#ff6b6b'},
+            whiskerwidth: 0
+        };
+        
+        // Dark theme layout
+        var layout = {
+            title: {
+                text: '{{ selected_beer.name }} Price Chart (' + timeframeText + ')',
+                font: {color: '#ffffff', size: 18}
+            },
+            plot_bgcolor: '#1a1a1a',
+            paper_bgcolor: '#1a1a1a',
+            font: {color: '#ffffff'},
+            xaxis: {
+                title: 'Time',
+                gridcolor: '#333333',
+                zerolinecolor: '#333333',
+                showgrid: true,
+                rangeslider: {visible: false}
+            },
+            yaxis: {
+                title: 'Price ($)',
+                gridcolor: '#333333',
+                zerolinecolor: '#333333',
+                showgrid: true,
+                tickmode: 'linear',
+                dtick: 1,
+                tickformat: '$.0f'
+            },
+            legend: {
+                font: {color: '#ffffff'},
+                bgcolor: '#2a2a2a',
+                bordercolor: '#333333'
+            },
+            margin: {l: 60, r: 60, t: 80, b: 60},
+            height: 500
+        };
+        
+        // Create the OHLC chart
+        Plotly.newPlot('price-chart', [ohlcTrace], layout, {
+            responsive: true,
+            displayModeBar: true,
+            modeBarButtonsToRemove: ['pan2d', 'lasso2d', 'select2d'],
+            displaylogo: false
+        }).then(function() {
+            console.log('OHLC chart created successfully');
+        }).catch(function(err) {
+            console.error('OHLC chart failed:', err);
+        });
+    }
+    
+    // Simple chart functions - no technical analysis bullshit
+    
+    function getTimeframeText(timeframe) {
+        switch(timeframe) {
+            case '1min': return '1-Minute';
+            case '5min': return '5-Minute';
+            case '15min': return '15-Minute';
+            case '1h': return '1-Hour';
+            case '4h': return '4-Hour';
+            case '1d': return '1-Day';
+            default: return 'Hourly';
+        }
+    }
+    
+    function updateTradingSummary(data) {
+        if (data) {
+            var summary = '';
+            if (data.latest_price) {
+                summary += '<div class="row text-center">';
+                summary += '<div class="col-4"><strong>Latest Price</strong><br>$' + data.latest_price + '</div>';
+                summary += '<div class="col-4"><strong>24h Volume</strong><br>' + (data.volume_24h || 0) + ' beers</div>';
+                summary += '<div class="col-4"><strong>24h Value</strong><br>$' + (data.value_24h || 0) + '</div>';
+                summary += '</div>';
+                
+                if (data.recent_trades && data.recent_trades.length > 0) {
+                    summary += '<hr><div class="mt-2"><strong>Recent Trades:</strong><br>';
+                    data.recent_trades.slice(0, 3).forEach(function(trade) {
+                        summary += '<small>' + trade.buyer + ' bought ' + trade.quantity + ' from ' + trade.seller + ' at $' + trade.price + '</small><br>';
+                    });
+                    summary += '</div>';
+                } else {
+                    summary += '<hr><div class="mt-2 text-muted">No recent trades yet</div>';
+                }
+            } else {
+                summary = '<div class="text-muted">No market data available yet. Start trading to see data!</div>';
+            }
+            $('#trading-summary').html(summary);
+        }
+    }
+    
+    // Chart event handlers
+    $('input[name="timeframe"]').change(function() {
+        loadTradingViewChart();
+    });
+    
+    $('#show_ma, #show_volume, #show_rsi, #show_bollinger, #show_macd').change(function() {
+        if (currentChartData) {
+            displayTradingViewChart(currentChartData, currentTimeframe, currentChartType);
+        }
+    });
+    
+    $('#reset-zoom').click(function() {
+        Plotly.relayout('price-chart', {
+            'xaxis.range': null,
+            'yaxis.range': null
+        });
+    });
+    
+    $('#fullscreen-chart').click(function() {
+        var chartContainer = $('#tradingview-chart')[0];
+        if (chartContainer.requestFullscreen) {
+            chartContainer.requestFullscreen();
+        } else if (chartContainer.webkitRequestFullscreen) {
+            chartContainer.webkitRequestFullscreen();
+        } else if (chartContainer.msRequestFullscreen) {
+            chartContainer.msRequestFullscreen();
+        }
+    });
+    
+    // Load chart on page load
+    loadTradingViewChart();
+    
+    // Test chart to verify Plotly is working
+    console.log('Testing Plotly...');
+    var testData = [{x: [1, 2, 3], y: [1, 2, 3], type: 'scatter'}];
+    var testLayout = {title: 'Test Chart'};
+    Plotly.newPlot('price-chart', testData, testLayout).then(function() {
+        console.log('Test chart created successfully');
+        $('#price-chart').show();
+        $('#chart-no-data').hide();
+    }).catch(function(err) {
+        console.error('Test chart failed:', err);
+    });
+    
+    // Update trading summary on page load
+    updateTradingSummary(null);
+    
+    // Refresh chart every 30 seconds
+    setInterval(function() {
+        loadTradingViewChart();
+    }, 30000);
+});
+</script>
+
+
+{% endblock %} 

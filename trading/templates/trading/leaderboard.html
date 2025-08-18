@@ -1,0 +1,194 @@
+{% extends 'trading/base.html' %}
+
+{% block title %}Leaderboard - Beer Trading Game{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2><i class="fas fa-trophy me-2"></i>Leaderboard</h2>
+    </div>
+</div>
+
+<!-- Leaderboard Tabs -->
+<div class="row mt-4">
+    <div class="col-12">
+        <ul class="nav nav-tabs" id="leaderboardTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="portfolio-tab" data-bs-toggle="tab" data-bs-target="#portfolio" type="button" role="tab" aria-controls="portfolio" aria-selected="true">
+                    <i class="fas fa-chart-line me-2"></i>Portfolio Value
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="consumption-tab" data-bs-toggle="tab" data-bs-target="#consumption" type="button" role="tab" aria-controls="consumption" aria-selected="false">
+                    <i class="fas fa-fire me-2"></i>Beers Consumed
+                </button>
+            </li>
+        </ul>
+        
+        <div class="tab-content" id="leaderboardTabsContent">
+            <!-- Portfolio Value Leaderboard -->
+            <div class="tab-pane fade show active" id="portfolio" role="tabpanel" aria-labelledby="portfolio-tab">
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-medal me-2"></i>Top Players by Portfolio Value
+                        </h5>
+                        <small class="text-muted">Ranked by total portfolio value (USD + beer value)</small>
+                    </div>
+            <div class="card-body">
+                {% if players %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>Player</th>
+                                    <th>Total Portfolio</th>
+                                    <th>USD Balance</th>
+                                    <th>Beer Value</th>
+                                    <th>Total Beers</th>
+                                    <th>Member Since</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for player_data in players %}
+                                    <tr {% if player_data.player.user == user %}class="table-primary"{% endif %}>
+                                        <td>
+                                            {% if forloop.counter == 1 %}
+                                                <i class="fas fa-trophy text-warning"></i>
+                                            {% elif forloop.counter == 2 %}
+                                                <i class="fas fa-medal text-secondary"></i>
+                                            {% elif forloop.counter == 3 %}
+                                                <i class="fas fa-medal text-bronze"></i>
+                                            {% else %}
+                                                <span class="text-muted">{{ forloop.counter }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <strong>{{ player_data.player.user.username }}</strong>
+                                            {% if player_data.player.user == user %}
+                                                <span class="badge bg-primary ms-2">You</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="text-success fw-bold">${{ player_data.total_portfolio_value|floatformat:2 }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="text-info">${{ player_data.player.usd_balance|floatformat:2 }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="text-warning">${{ player_data.beer_value|floatformat:2 }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-info">{{ player_data.total_beers }}</span>
+                                        </td>
+                                        <td>{{ player_data.player.created_at|date:"M d, Y" }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted text-center">No players found</p>
+                {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Beer Consumption Leaderboard -->
+            <div class="tab-pane fade" id="consumption" role="tabpanel" aria-labelledby="consumption-tab">
+                <div class="card mt-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-fire me-2"></i>Top Beer Drinkers
+                        </h5>
+                        <small class="text-muted">Ranked by total number of beers consumed</small>
+                    </div>
+                    <div class="card-body">
+                        {% if consumption_players %}
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Rank</th>
+                                            <th>Player</th>
+                                            <th>Total Consumed</th>
+                                            <th>Lager</th>
+                                            <th>IPA</th>
+                                            <th>NA</th>
+                                            <th>Last Drink</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for player_data in consumption_players %}
+                                            <tr {% if player_data.player.user == user %}class="table-primary"{% endif %}>
+                                                <td>
+                                                    {% if forloop.counter == 1 %}
+                                                        <i class="fas fa-trophy text-warning"></i>
+                                                    {% elif forloop.counter == 2 %}
+                                                        <i class="fas fa-medal text-secondary"></i>
+                                                    {% elif forloop.counter == 3 %}
+                                                        <i class="fas fa-medal text-bronze"></i>
+                                                    {% else %}
+                                                        <span class="text-muted">{{ forloop.counter }}</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    <strong>{{ player_data.player.user.username }}</strong>
+                                                    {% if player_data.player.user == user %}
+                                                        <span class="badge bg-primary ms-2">You</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    <span class="text-danger fw-bold">{{ player_data.total_consumed }}</span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-warning">{{ player_data.consumption_by_type.Lager|default:0 }}</span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-info">{{ player_data.consumption_by_type.IPA|default:0 }}</span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge bg-secondary">{{ player_data.consumption_by_type.NA|default:0 }}</span>
+                                                </td>
+                                                <td>
+                                                    {% if player_data.last_consumption %}
+                                                        {{ player_data.last_consumption.consumed_at|date:"M d, H:i" }}
+                                                    {% else %}
+                                                        <span class="text-muted">Never</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        {% else %}
+                            <p class="text-muted text-center">No consumption data found</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5>Want to climb the leaderboard?</h5>
+                <p class="text-muted">Start trading and drinking beers to build your reputation!</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a href="{% url 'trading:trading' %}" class="btn btn-primary">
+                        <i class="fas fa-exchange-alt me-2"></i>Start Trading
+                    </a>
+                    <a href="{% url 'trading:dashboard' %}" class="btn btn-warning">
+                        <i class="fas fa-fire me-2"></i>Drink Beers
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 
