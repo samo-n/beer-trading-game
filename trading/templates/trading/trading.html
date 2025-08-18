@@ -855,20 +855,6 @@ $(document).ready(function() {
             displaylogo: false
         }).then(function() {
             console.log('OHLC chart created successfully');
-            // Update the latest price display with the most recent close price
-            if (ohlcData.length > 0) {
-                var latestClose = ohlcData[ohlcData.length - 1].close;
-                console.log('Updating latest price display to:', latestClose);
-                // Update the specific "Latest Price" display above the chart
-                $('h4.text-primary').first().text('$' + latestClose);
-                // Also update the trading summary if it exists
-                if (currentChartData) {
-                    currentChartData.latest_price = latestClose;
-                    updateTradingSummary(currentChartData);
-                }
-                // Force update the market data card price display
-                $('.card-body h4.text-primary').text('$' + latestClose);
-            }
         }).catch(function(err) {
             console.error('OHLC chart failed:', err);
         });
@@ -953,48 +939,9 @@ $(document).ready(function() {
     // Update trading summary on page load
     updateTradingSummary(null);
     
-    // Immediately update the price display with current data
-    function updateInitialPriceDisplay() {
-        $.ajax({
-            url: '{% url "trading:market_data_api" selected_beer.id %}',
-            method: 'GET',
-            data: { timeframe: '5min' },
-            success: function(data) {
-                if (data.latest_price) {
-                    console.log('Initial price update to:', data.latest_price);
-                    // Update the latest price display in the market data card
-                    $('.card-body h4.text-primary').text('$' + data.latest_price);
-                    // Also update any other price displays
-                    $('h4.text-primary').text('$' + data.latest_price);
-                }
-            }
-        });
-    }
-    
-    // Update price display immediately
-    updateInitialPriceDisplay();
-    
-    // Refresh chart every 30 seconds and update latest price
+    // Refresh chart every 30 seconds
     setInterval(function() {
         loadTradingViewChart();
-        // Also update the latest price display in the market data section
-        $.ajax({
-            url: '{% url "trading:market_data_api" selected_beer.id %}',
-            method: 'GET',
-            data: { timeframe: '5min' },
-            success: function(data) {
-                if (data.latest_price) {
-                    console.log('Refreshing latest price to:', data.latest_price);
-                    // Update the latest price display in the market data card
-                    $('h4.text-primary').first().text('$' + data.latest_price);
-                    // Update trading summary if chart data exists
-                    if (currentChartData) {
-                        currentChartData.latest_price = data.latest_price;
-                        updateTradingSummary(currentChartData);
-                    }
-                }
-            }
-        });
     }, 30000);
 });
 </script>
