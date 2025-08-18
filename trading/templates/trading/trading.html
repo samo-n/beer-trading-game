@@ -539,7 +539,7 @@ $(document).ready(function() {
     
     // Timeframe selector for OHLC charts
     $('input[name="timeframe"]').change(function() {
-        loadOHLCChart();
+        loadTradingViewChart();
     });
     
     // Order form submission
@@ -758,6 +758,7 @@ $(document).ready(function() {
                 
                 if (data.ohlc_data && data.ohlc_data.length > 0) {
                     console.log('OHLC data found, length:', data.ohlc_data.length);
+                    console.log('Latest price from API:', data.latest_price);
                     currentChartData = data;
                     currentTimeframe = timeframe;
                     currentChartType = chartType;
@@ -773,8 +774,8 @@ $(document).ready(function() {
                     $('#price-chart, #volume-chart').hide();
                 }
             },
-            error: function(xhr) {
-                console.error('Chart AJAX error:', xhr);
+            error: function(xhr, status, error) {
+                console.error('Chart AJAX error:', xhr, status, error);
                 $('#chart-loading').hide();
                 $('#chart-error').show();
                 $('#price-chart, #volume-chart').hide();
@@ -794,6 +795,9 @@ $(document).ready(function() {
             console.log('No OHLC data available');
             return;
         }
+        
+        // Sort data by timestamp to ensure latest data is shown
+        ohlcData.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
         
         // Create proper OHLC chart using Plotly's go.Ohlc
         var ohlcTrace = {
@@ -851,6 +855,11 @@ $(document).ready(function() {
             displaylogo: false
         }).then(function() {
             console.log('OHLC chart created successfully');
+            // Update the latest price display with the most recent close price
+            if (ohlcData.length > 0) {
+                var latestClose = ohlcData[ohlcData.length - 1].close;
+                $('.text-primary').first().text('$' + latestClose);
+            }
         }).catch(function(err) {
             console.error('OHLC chart failed:', err);
         });
@@ -898,6 +907,10 @@ $(document).ready(function() {
     
     // Chart event handlers
     $('input[name="timeframe"]').change(function() {
+        console.log('Timeframe changed to:', $(this).val());
+        // Clear current chart data to force fresh load
+        currentChartData = null;
+        // Force reload of chart with new timeframe
         loadTradingViewChart();
     });
     
@@ -928,24 +941,28 @@ $(document).ready(function() {
     // Load chart on page load
     loadTradingViewChart();
     
-    // Test chart to verify Plotly is working
-    console.log('Testing Plotly...');
-    var testData = [{x: [1, 2, 3], y: [1, 2, 3], type: 'scatter'}];
-    var testLayout = {title: 'Test Chart'};
-    Plotly.newPlot('price-chart', testData, testLayout).then(function() {
-        console.log('Test chart created successfully');
-        $('#price-chart').show();
-        $('#chart-no-data').hide();
-    }).catch(function(err) {
-        console.error('Test chart failed:', err);
-    });
-    
     // Update trading summary on page load
     updateTradingSummary(null);
     
-    // Refresh chart every 30 seconds
+    // Refresh chart every 30 seconds and update latest price
     setInterval(function() {
         loadTradingViewChart();
+        // Also update the latest price display in the market data section
+        $.ajax({
+            url: '{% url "trading:market_data_api" selected_beer.id %}',
+            method: 'GET',
+            data: { timeframe: '5min' },
+            success: function(data) {
+                if (data.latest_price) {
+                    // Update the latest price display in the market data card
+                    $('.text-primary').first().text('$' + data.latest_price);
+                    // Update trading summary if chart data exists
+                    if (currentChartData) {
+                        updateTradingSummary(data);
+                    }
+                }
+            }
+        });
     }, 30000);
 });
 </script>
