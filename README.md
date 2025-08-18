@@ -149,20 +149,17 @@ if price != int(price * 2) / 2:  # For $0.50 tick size
 
 ## 🌐 Deployment
 
-### Heroku
-1. Install Heroku CLI
-2. Create `Procfile` (already included)
-3. Deploy:
-```bash
-heroku create your-app-name
-git push heroku main
-```
-
 ### DigitalOcean/AWS
 1. Set up server with Python 3.8+
 2. Install dependencies
 3. Configure nginx/gunicorn
 4. Use `settings_production.py` for production settings
+
+### Local Development
+For local development, simply run:
+```bash
+python manage.py runserver
+```
 
 ## 📁 Project Structure
 
