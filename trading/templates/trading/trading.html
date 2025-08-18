@@ -866,6 +866,8 @@ $(document).ready(function() {
                     currentChartData.latest_price = latestClose;
                     updateTradingSummary(currentChartData);
                 }
+                // Force update the market data card price display
+                $('.card-body h4.text-primary').text('$' + latestClose);
             }
         }).catch(function(err) {
             console.error('OHLC chart failed:', err);
@@ -950,6 +952,27 @@ $(document).ready(function() {
     
     // Update trading summary on page load
     updateTradingSummary(null);
+    
+    // Immediately update the price display with current data
+    function updateInitialPriceDisplay() {
+        $.ajax({
+            url: '{% url "trading:market_data_api" selected_beer.id %}',
+            method: 'GET',
+            data: { timeframe: '5min' },
+            success: function(data) {
+                if (data.latest_price) {
+                    console.log('Initial price update to:', data.latest_price);
+                    // Update the latest price display in the market data card
+                    $('.card-body h4.text-primary').text('$' + data.latest_price);
+                    // Also update any other price displays
+                    $('h4.text-primary').text('$' + data.latest_price);
+                }
+            }
+        });
+    }
+    
+    // Update price display immediately
+    updateInitialPriceDisplay();
     
     // Refresh chart every 30 seconds and update latest price
     setInterval(function() {
