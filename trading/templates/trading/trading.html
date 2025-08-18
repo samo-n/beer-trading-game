@@ -243,25 +243,19 @@
             <div class="card-body">
                 {% if market_data %}
                     <div class="row">
-                        <div class="col-md-3">
-                            <div class="text-center">
-                                <h6 class="text-muted">Latest Price</h6>
-                                <h4 class="text-primary">${{ market_data.latest_price }}</h4>
-                            </div>
-                        </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="text-center">
                                 <h6 class="text-muted">24h Volume</h6>
                                 <h4>{{ market_data.volume_24h }}</h4>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="text-center">
                                 <h6 class="text-muted">24h Value</h6>
                                 <h4>${{ market_data.value_24h }}</h4>
                             </div>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-4">
                             <div class="text-center">
                                 <h6 class="text-muted">Your {{ selected_beer.name }}</h6>
                                 <h4>{{ portfolio.beer_inventory|get_item:selected_beer.name|get_item:"available" }}</h4>
@@ -380,27 +374,6 @@
                 </div>
             </div>
             <div class="card-body">
-                <!-- Price Ticker -->
-                <div class="row mb-3">
-                    <div class="col-12">
-                        <div class="price-ticker d-flex justify-content-between align-items-center">
-                            <div class="d-flex align-items-center">
-                                <h4 class="mb-0 me-3">{{ selected_beer.name }}</h4>
-                                <div id="current-price" class="current-price">$0.00</div>
-                            </div>
-                            <div class="d-flex align-items-center">
-                                <div id="price-change" class="price-change me-3">
-                                    <span id="price-change-amount" class="h5">$0.00</span>
-                                    <span id="price-change-percent" class="h6">(0.00%)</span>
-                                </div>
-                                <div id="last-update" class="last-update">
-                                    <small>Last: <span id="update-time">--:--</span></small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
                 <!-- Chart Container -->
                 <div id="tradingview-chart" class="enhanced-chart-container" style="height: 600px; position: relative;">
                     <div id="price-chart" style="height: 100%; display: none;"></div>
